@@ -365,3 +365,398 @@ Step 7: Verify
     <p>Version 1</p>
 </body>
 </html>
+
+
+
+
+
+
+
+
+
+Step 1: Open Amazon S3
+1. Log in to the AWS Management Console.
+2. Search for S3 in the search bar.
+3. Select Amazon S3.
+4. Click Create bucket.
+Step 2: Configure the bucket
+Enter the following details:
+Field	Value
+Bucket type	General purpose
+Bucket name	serverless-lab-project
+AWS Region	Asia Pacific (Mumbai)
+Object Ownership	ACLs disabled
+Block Public Access	Keep enabled
+5. Keep the remaining settings as default.
+6. Click Create bucket.
+codetofun.com
+
+
+Step 3: Create input and output folders
+1. Open the newly created bucket.
+2. Click Create folder.
+3. Enter folder name input.
+4. Click Create folder.
+5. Repeat the process and create another folder named output.
+Your bucket structure should look like this:
+serverless-lab-project/
+    input/
+    output/
+
+
+Step 4: Create an input text file
+1. Open Notepad on your computer.
+2. Enter the following text:
+hello welcome to aws serverless computing
+
+
+3. Click File → Save As.
+4. Enter the filename:
+input.txt
+
+
+5. Set Save as type to All Files if necessary.
+6. Save the file.
+Step 5: Upload the input file
+1. Open the S3 bucket.
+2. Open the input folder.
+3. Click Upload.
+4. Click Add files.
+5. Select input.txt.
+6. Click Upload.
+Input file uploaded
+Your S3 structure is now:
+serverless-lab-project/
+    input/
+        input.txt
+    output/
+
+
+4. Create AWS Lambda Functions
+We need to create three Lambda functions:
+1. ValidateFile
+2. ProcessData
+3. SaveOutput
+All three functions will use Python.
+Step 6: Create the ValidateFile function
+1. Search for Lambda in AWS Console.
+2. Open AWS Lambda.
+3. Click Create function.
+4. Select Author from scratch.
+5. Enter the following details:
+Field	Value
+Function name	ValidateFile
+Runtime	Python 3.12 (or available compatible Python runtime)
+Architecture	x86_64
+Execution role	Create a new role with basic Lambda permissions
+6. Click Create function.
+dev.to
+
+
+Step 7: Write ValidateFile code
+1. Open the newly created ValidateFile function.
+2. Go to the Code tab.
+3. Open lambda_function.py.
+4. Delete the existing code.
+5. Paste the following code:
+def lambda_handler(event, context):    bucket = event['bucket']    key = event['key']    if not key.endswith('.txt'):        raise Exception("Invalid file format")    return {        'bucket': bucket,        'key': key,        'status': 'Valid'    }
+
+
+6. Click Deploy.
+
+Purpose: This function checks whether the uploaded file has a .txt extension. If valid, it passes the bucket name and file key to the next function.
+Step 8: Create the ProcessData function
+1. Go back to the Lambda dashboard.
+2. Click Create function.
+3. Select Author from scratch.
+4. Enter:
+Field	Value
+Function name	ProcessData
+Runtime	Python 3.12
+Execution role	Create a new role with basic Lambda permissions
+5. Click Create function.
+Step 9: Write ProcessData code
+1. Open the ProcessData function.
+2. Go to the Code tab.
+3. Open lambda_function.py.
+4. Replace the existing code with:
+import boto3s3 = boto3.client('s3')def lambda_handler(event, context):    bucket = event['bucket']    key = event['key']    response = s3.get_object(        Bucket=bucket,        Key=key    )    data = response['Body'].read().decode('utf-8')    processed_data = data.upper()    return {        'bucket': bucket,        'processed_data': processed_data    }
+
+
+5. Click Deploy.
+
+Purpose: This function reads the input text file from S3, converts the contents into uppercase and returns the processed data.
+Step 10: Create the SaveOutput function
+1. Return to the Lambda dashboard.
+2. Click Create function.
+3. Select Author from scratch.
+4. Enter:
+Field	Value
+Function name	SaveOutput
+Runtime	Python 3.12
+Execution role	Create a new role with basic Lambda permissions
+5. Click Create function.
+Step 11: Write SaveOutput code
+1. Open the SaveOutput function.
+2. Go to the Code tab.
+3. Open lambda_function.py.
+4. Replace the existing code with:
+import boto3s3 = boto3.client('s3')def lambda_handler(event, context):    bucket = event['bucket']    data = event['processed_data']    s3.put_object(        Bucket=bucket,        Key='output/output.txt',        Body=data    )    return {        'message': 'Output saved successfully'    }
+
+
+5. Click Deploy.
+
+Purpose: This function stores the processed uppercase text in the S3 bucket inside output/output.txt.
+Three Lambda functions created
+5. Configure IAM Permissions
+Each Lambda function needs permissions to access AWS services.
+Step 12: Configure basic Lambda permissions
+Repeat these steps for all three Lambda functions:
+1. Open AWS Lambda.
+2. Select ValidateFile.
+3. Open Configuration → Permissions.
+4. Under Execution role, click the role name.
+5. This opens the IAM role page.
+6. Click Add permissions → Attach policies.
+7. Search for:
+AWSLambdaBasicExecutionRole
+
+
+8. Select the policy.
+9. Click Add permissions.
+Repeat for ProcessData and SaveOutput.
+
+This permission allows the Lambda functions to write execution logs to CloudWatch.
+Step 13: Give ProcessData S3 read permission
+The ProcessData function needs permission to read the input file.
+1. Open IAM → Roles.
+2. Select the execution role associated with ProcessData.
+3. Click Add permissions → Create inline policy.
+4. Select the JSON tab.
+5. Replace the existing content with:
+
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Effect": "Allow",
+            "Action": "s3:GetObject",
+            "Resource": "arn:aws:s3:::serverless-lab-project/input/*"
+        }
+    ]
+}
+
+
+
+6. Click Next.
+7. Enter policy name:
+ProcessDataS3ReadPolicy
+
+
+8. Click Create policy.
+
+Purpose: Allows ProcessData to read objects inside the S3 input folder.
+Step 14: Give SaveOutput S3 write permission
+The SaveOutput function needs permission to store the processed file.
+1. Open IAM → Roles.
+2. Select the execution role associated with SaveOutput.
+3. Click Add permissions → Create inline policy.
+4. Select the JSON tab.
+5. Paste the following policy:
+
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Effect": "Allow",
+            "Action": "s3:PutObject",
+            "Resource": "arn:aws:s3:::serverless-lab-project/output/*"
+        }
+    ]
+}
+
+
+
+6. Click Next.
+7. Enter policy name:
+SaveOutputS3WritePolicy
+
+
+8. Click Create policy.
+
+Purpose: Allows SaveOutput to write the processed file into the S3 output folder.
+IAM permission summary
+Lambda function	Required permissions
+ValidateFile	CloudWatch logging
+ProcessData	CloudWatch logging + S3 GetObject
+SaveOutput	CloudWatch logging + S3 PutObject
+6. Create AWS Step Functions Workflow
+Step Functions connects the three Lambda functions and executes them in sequence.
+Step 15: Open Step Functions
+1. Search for Step Functions in the AWS Console.
+2. Open AWS Step Functions.
+3. Click Create state machine.
+4. Select Visual workflow / Workflow Studio if prompted.
+5. Choose Standard workflow.
+aws.amazon.com
+
+
+Step 16: Add the first Lambda task
+1. In the left-side Actions panel, search for:
+Lambda Invoke
+
+
+2. Drag the Lambda Invoke task onto the workflow canvas.
+3. Select the task.
+4. Under the Lambda function selector, choose:
+ValidateFile
+
+
+5. Configure the function payload to use the complete state input:
+$
+
+
+This passes the incoming JSON data to the Lambda function.
+Step 17: Add the second Lambda task
+1. Drag another Lambda Invoke task onto the canvas.
+2. Place it after ValidateFile.
+3. Select the Lambda function:
+ProcessData
+
+
+4. Configure its input to receive the output of the previous Lambda task.
+
+The required input is:
+{
+    "bucket": "serverless-lab-project",
+    "key": "input/input.txt"
+}
+
+
+Step 18: Add the third Lambda task
+1. Drag another Lambda Invoke task onto the canvas.
+2. Place it after ProcessData.
+3. Select:
+SaveOutput
+
+
+4. Configure its input to receive the processed output from ProcessData.
+
+The required input is:
+{
+    "bucket": "serverless-lab-project",
+    "processed_data": "HELLO WELCOME TO AWS SERVERLESS COMPUTING"
+}
+
+
+Step 19: Verify workflow order
+Your workflow must contain the three tasks in this exact order:
+ValidateFile
+
+Validate .txt extension
+
+ProcessData
+
+Read and convert to uppercase
+
+SaveOutput
+
+Save output.txt to S3
+
+
+Important: Configure Lambda output mapping
+
+AWS Lambda Invoke returns the function result inside a Payload field.
+
+You must configure the output of each task so that the next task receives the Lambda function's Payload, rather than the complete Lambda integration response.
+
+For example:
+- ValidateFile output should pass bucket and key.
+- ProcessData output should pass bucket and processed_data.
+- SaveOutput receives bucket and processed_data.
+Use the task's result/output configuration in Workflow Studio to pass the Payload forward. The exact field names may vary depending on the console version.
+Step 20: Configure Step Functions IAM role
+1. Click Create or Next, depending on the Workflow Studio version.
+2. Enter the state machine name:
+ServerlessFileProcessing
+
+
+3. Under Execution role, select the option to create a new role if offered.
+4. Allow AWS to generate the required permissions to invoke all three Lambda functions.
+5. If using an existing role, ensure it has lambda:InvokeFunction permission for all three functions.
+6. Review the workflow.
+7. Click Create state machine.
+Step Functions workflow created
+7. Execute the Step Functions Workflow
+Step 21: Open the state machine
+1. Open AWS Step Functions.
+2. Select the state machine:
+ServerlessFileProcessing
+
+
+3. Click Start execution.
+Step 22: Enter JSON input
+In the execution input box, enter the following JSON:
+
+{
+    "bucket": "serverless-lab-project",
+    "key": "input/input.txt"
+}
+
+
+
+Explanation:
+- bucket: Name of the S3 bucket.
+- key: Location of the input text file inside the bucket.
+4. Click Start execution.
+Step 23: Verify execution status
+1. Open the execution details.
+2. View the Execution graph.
+3. Check the execution of all three Lambda tasks.
+Expected execution sequence:
+ValidateFile  →  Succeeded
+ProcessData   →  Succeeded
+SaveOutput    →  Succeeded
+
+
+aws.amazon.com
+
+
+If all three tasks show green, the workflow has completed successfully.
+8. Verify the Output in Amazon S3
+Step 24: Open the S3 bucket
+1. Go to Amazon S3.
+2. Open serverless-lab-project.
+3. Open the output folder.
+4. Click Refresh.
+5. Verify that the file output.txt is available.
+Step 25: Download and verify the output
+1. Select output.txt.
+2. Click Download.
+3. Open the downloaded file.
+Expected output:
+output.txt
+Expected output
+
+HELLO WELCOME TO AWS SERVERLESS COMPUTING
+
+
+
+Your final S3 structure should be:
+serverless-lab-project/
+    input/
+        input.txt
+    output/
+        output.txt
+
+
+9. Troubleshooting
+Error	Solution
+Invalid file format	Ensure the input file ends with .txt
+AccessDenied on GetObject	Check ProcessData S3 read permission
+AccessDenied on PutObject	Check SaveOutput S3 write permission
+Step Functions cannot invoke Lambda	Check lambda:InvokeFunction permission
+Output file missing	Check SaveOutput input and ProcessData output mapping
+No CloudWatch logs	Attach AWSLambdaBasicExecutionRole
+10. Final Result
+Successfully designed and implemented a serverless file-processing application using Amazon S3, AWS Lambda and AWS Step Functions. The application validates a text file, converts its contents into uppercase and stores the processed output file in Amazon S3.
